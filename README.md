@@ -83,9 +83,6 @@ Autoservisas/
   Autoservisas.Testai/   22 xUnit testai
   Dockerfile, docker-compose.yml, .env.example, .dockerignore
   patikimumo-testas.ps1, patikimumo-rezultatai.txt
-docs/
-  Architekturos-dokumentas.docx
 ```
 
-II etapo konsolės programa: `dotnet run --project Autoservisas/Autoservisas` (iš repozitorijos šaknies).
-II etapo aprašymas (meniu, pavyzdiniai duomenys, taisyklės): [`README-II-etapas.md`](README-II-etapas.md).
+II etapo aprašymas (meniu, pavyzdiniai duomenys, taisyklės): [`README-II-etapas.md`].
