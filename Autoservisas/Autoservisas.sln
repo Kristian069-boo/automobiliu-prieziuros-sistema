@@ -1,11 +1,13 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36623.8 d17.14
+VisualStudioVersion = 17.14.36623.8
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Autoservisas", "Autoservisas\Autoservisas.csproj", "{C732D97F-CC9B-449C-A619-98C25031C829}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Autoservisas.Testai", "Autoservisas.Testai\Autoservisas.Testai.csproj", "{8D8080F8-E3A7-42FB-ADE6-C68FB24C00D6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Autoservisas.Api", "Autoservisas.Api\Autoservisas.Api.csproj", "{678505B2-5C58-47BC-805A-01DC0C881C7D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,6 +23,10 @@ Global
 		{8D8080F8-E3A7-42FB-ADE6-C68FB24C00D6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8D8080F8-E3A7-42FB-ADE6-C68FB24C00D6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8D8080F8-E3A7-42FB-ADE6-C68FB24C00D6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{678505B2-5C58-47BC-805A-01DC0C881C7D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{678505B2-5C58-47BC-805A-01DC0C881C7D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{678505B2-5C58-47BC-805A-01DC0C881C7D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{678505B2-5C58-47BC-805A-01DC0C881C7D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

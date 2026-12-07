@@ -39,4 +39,15 @@ public class Rezervacija
     public DateTime Pradzia { get; set; }
     public DateTime Pabaiga { get; set; }
     public string Busena { get; set; } = "patvirtinta";   // "patvirtinta" arba "atsaukta"
+
+    public int? KlientoId { get; set; }                   // kuris klientas rezervavo (null – įrašė darbuotojas)
+}
+
+// Naudotojas, kuris prisijungia prie sistemos
+public class Naudotojas
+{
+    public int Id { get; set; }
+    public string Vardas { get; set; } = "";
+    public int? ServisoId { get; set; }                // darbuotojo servisas; klientui – null (nepriklauso servisui)
+    public string Role { get; set; } = "";             // "klientas" arba "darbuotojas"
 }

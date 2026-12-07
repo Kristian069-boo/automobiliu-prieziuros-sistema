@@ -72,7 +72,8 @@ public class RezervacijuServisas
         return dienos;
     }
 
-    public Rezervacija Rezervuoti(string automobilioNr, int darboTipoId, DateTime pradzia)
+    // klientoId – kuris klientas rezervuoja. Jei rezervaciją įrašo darbuotojas – null.
+    public Rezervacija Rezervuoti(string automobilioNr, int darboTipoId, DateTime pradzia, int? klientoId = null)
     {
         if (string.IsNullOrWhiteSpace(automobilioNr))
             throw new RezervacijosKlaida("Nenurodytas automobilio numeris.");
@@ -101,7 +102,8 @@ public class RezervacijuServisas
             Darbas = darbas.Pavadinimas,
             Pradzia = pradzia,
             Pabaiga = pabaiga,
-            Busena = "patvirtinta"
+            Busena = "patvirtinta",
+            KlientoId = klientoId
         };
         nauja.Id = _db.PridetiRezervacija(nauja);
         return nauja;
@@ -113,6 +115,16 @@ public class RezervacijuServisas
         if (r.Busena == "atsaukta")
             throw new RezervacijosKlaida($"Rezervacija #{rezervacijosId} jau atšaukta.");
         _db.PakeistiBusena(Servisas.Id, rezervacijosId, "atsaukta");
+    }
+
+    // Serviso nustatymas: kas kiek minučių siūlomi laikai. Leidžiama tik 15, 30 arba 60.
+    public void PakeistiZingsni(int zingsnisMin)
+    {
+        if (zingsnisMin != 15 && zingsnisMin != 30 && zingsnisMin != 60)
+            throw new RezervacijosKlaida("Žingsnis gali būti tik 15, 30 arba 60 minučių.");
+
+        _db.PakeistiZingsni(Servisas.Id, zingsnisMin);
+        Servisas.ZingsnisMin = zingsnisMin;
     }
 
     // Darbo tipas ieškomas tik tarp ŠIO serviso darbų

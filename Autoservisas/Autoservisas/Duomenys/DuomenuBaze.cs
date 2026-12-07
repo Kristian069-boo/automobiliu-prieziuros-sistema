@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using System.Security.Cryptography;
+using System.Text;
+using System.Globalization;
 using Autoservisas.Logika;
 using Microsoft.Data.Sqlite;
 
@@ -11,7 +13,7 @@ public class DuomenuBaze
 {
     private const string DatosFormatas = "yyyy-MM-dd HH:mm";
     private const string ServisoStulpeliai = "Id, MiestoId, Pavadinimas, Adresas, DarboPradzia, DarboPabaiga, ZingsnisMin";
-    private const string RezervacijosStulpeliai = "Id, ServisoId, AutomobilioNr, Darbas, Pradzia, Pabaiga, Busena";
+    private const string RezervacijosStulpeliai = "Id, ServisoId, AutomobilioNr, Darbas, Pradzia, Pabaiga, Busena, KlientoId";
 
     // Darbų sąrašas: kategorija, darbas, trukmė minutėmis ir LYGIS:
     //   1 – pagrindiniai darbai, atliekami visuose servisuose;
@@ -77,6 +79,7 @@ public class DuomenuBaze
         {
             var cmd = conn.CreateCommand();
             cmd.CommandText = @"
+                DROP TABLE IF EXISTS Naudotojai;
                 DROP TABLE IF EXISTS Rezervacijos;
                 DROP TABLE IF EXISTS DarboTipai;
                 DROP TABLE IF EXISTS Kategorijos;
@@ -118,7 +121,17 @@ public class DuomenuBaze
                     Darbas        TEXT    NOT NULL,
                     Pradzia       TEXT    NOT NULL,
                     Pabaiga       TEXT    NOT NULL,
-                    Busena        TEXT    NOT NULL
+                    Busena        TEXT    NOT NULL,
+                    KlientoId     INTEGER REFERENCES Naudotojai(Id)
+                );
+
+                CREATE TABLE Naudotojai (
+                    Id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Vardas           TEXT    NOT NULL UNIQUE,
+                    SlaptazodzioHash TEXT    NOT NULL,
+                    ServisoId        INTEGER REFERENCES Servisai(Id),
+                    Role             TEXT    NOT NULL,
+                    Raktas           TEXT
                 );
 
                 INSERT INTO Miestai VALUES (1, 'Vilnius');
@@ -185,10 +198,23 @@ public class DuomenuBaze
                     d.ExecuteNonQuery();
                 }
             }
+            // 3) Kiekvienam servisui – darbuotojas
+            foreach (var servisas in servisai)
+            {
+                PridetiNaudotoja(conn, transakcija, $"darbuotojas{servisas.Id}", "darbas123", servisas.Id, "darbuotojas");
+            }
+
+            // 4) Klientai (automobilių savininkai) – nepriklauso jokiam servisui, todėl ServisoId = null
+            PridetiNaudotoja(conn, transakcija, "klientas1", "klientas123", null, "klientas");
+            PridetiNaudotoja(conn, transakcija, "klientas2", "klientas123", null, "klientas");
             transakcija.Commit();
         }
 
-        // Pavyzdinės rezervacijos. #1–#3 – kaip I etapo dokumente (Auto Ratas, Vilnius).
+        // Pavyzdinės rezervacijos.
+        // klientas1 rezervavo #1, #3 (Auto Ratas) ir #6 (Sostinės Garažas), klientas2 – #4 (Kauno Motorai).
+        // #2 ir #5 įrašė serviso darbuotojas (KlientoId = null).
+        int klientas1 = GautiNaudotojoId("klientas1");
+        int klientas2 = GautiNaudotojoId("klientas2");
         DateTime d1 = diena.Date;
         DateTime d2 = LaikuSkaiciuokle.KitaDarboDiena(d1);
         PridetiRezervacija(new Rezervacija
@@ -198,7 +224,8 @@ public class DuomenuBaze
             Darbas = "Tepalų keitimas",
             Pradzia = d1.AddHours(10),
             Pabaiga = d1.AddHours(11),
-            Busena = "patvirtinta"
+            Busena = "patvirtinta",
+            KlientoId = klientas1
         });
         PridetiRezervacija(new Rezervacija
         {
@@ -216,7 +243,8 @@ public class DuomenuBaze
             Darbas = "Tepalų keitimas",
             Pradzia = d1.AddHours(15),
             Pabaiga = d1.AddHours(16),
-            Busena = "atsaukta"
+            Busena = "atsaukta",
+            KlientoId = klientas1
         });
         PridetiRezervacija(new Rezervacija
         {
@@ -225,7 +253,8 @@ public class DuomenuBaze
             Darbas = "Stabdžių diskų keitimas",
             Pradzia = d1.AddHours(9),
             Pabaiga = d1.AddHours(11),
-            Busena = "patvirtinta"
+            Busena = "patvirtinta",
+            KlientoId = klientas2
         });
         PridetiRezervacija(new Rezervacija
         {
@@ -243,7 +272,8 @@ public class DuomenuBaze
             Darbas = "Akumuliatoriaus keitimas",
             Pradzia = d1.AddHours(8),
             Pabaiga = d1.AddHours(8.5),
-            Busena = "patvirtinta"
+            Busena = "patvirtinta",
+            KlientoId = klientas1
         });
     }
 
@@ -337,15 +367,20 @@ public class DuomenuBaze
     {
         using var conn = Atidaryti();
         var cmd = conn.CreateCommand();
-        cmd.CommandText = "INSERT INTO Rezervacijos (ServisoId, AutomobilioNr, Darbas, Pradzia, Pabaiga, Busena) " +
-                          "VALUES ($servisoId, $nr, $darbas, $pradzia, $pabaiga, $busena); " +
-                          "SELECT last_insert_rowid();";
+        cmd.CommandText = "INSERT INTO Rezervacijos (ServisoId, AutomobilioNr, Darbas, Pradzia, Pabaiga, Busena, KlientoId) " +
+                  "VALUES ($servisoId, $nr, $darbas, $pradzia, $pabaiga, $busena, $klientoId); " +
+                  "SELECT last_insert_rowid();";
         cmd.Parameters.AddWithValue("$servisoId", r.ServisoId);
         cmd.Parameters.AddWithValue("$nr", r.AutomobilioNr);
         cmd.Parameters.AddWithValue("$darbas", r.Darbas);
         cmd.Parameters.AddWithValue("$pradzia", r.Pradzia.ToString(DatosFormatas, CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$pabaiga", r.Pabaiga.ToString(DatosFormatas, CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$busena", r.Busena);
+        // Jei rezervaciją įrašė darbuotojas, kliento nėra – į DB rašoma NULL
+        if (r.KlientoId == null)
+            cmd.Parameters.AddWithValue("$klientoId", DBNull.Value);
+        else
+            cmd.Parameters.AddWithValue("$klientoId", r.KlientoId);
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
 
@@ -385,7 +420,148 @@ public class DuomenuBaze
             Darbas = reader.GetString(3),
             Pradzia = DateTime.ParseExact(reader.GetString(4), DatosFormatas, CultureInfo.InvariantCulture),
             Pabaiga = DateTime.ParseExact(reader.GetString(5), DatosFormatas, CultureInfo.InvariantCulture),
-            Busena = reader.GetString(6)
+            Busena = reader.GetString(6),
+            KlientoId = reader.IsDBNull(7) ? null : reader.GetInt32(7)
         };
+    }
+
+    // ===================== NAUDOTOJAI =====================
+
+    // Slaptažodis DB saugomas ne atviru tekstu, o užkoduotas (SHA-256 maiša).
+    public static string Uzkoduoti(string slaptazodis)
+    {
+        byte[] baitai = SHA256.HashData(Encoding.UTF8.GetBytes(slaptazodis));
+        return Convert.ToHexString(baitai);
+    }
+
+    private static void PridetiNaudotoja(SqliteConnection conn, SqliteTransaction transakcija,
+                                         string vardas, string slaptazodis, int? servisoId, string role)
+    {
+        var cmd = conn.CreateCommand();
+        cmd.Transaction = transakcija;
+        cmd.CommandText = "INSERT INTO Naudotojai (Vardas, SlaptazodzioHash, ServisoId, Role) " +
+                          "VALUES ($vardas, $hash, $servisoId, $role)";
+        cmd.Parameters.AddWithValue("$vardas", vardas);
+        cmd.Parameters.AddWithValue("$hash", Uzkoduoti(slaptazodis));
+        if (servisoId == null)
+            cmd.Parameters.AddWithValue("$servisoId", DBNull.Value);   // klientas
+        else
+            cmd.Parameters.AddWithValue("$servisoId", servisoId);
+        cmd.Parameters.AddWithValue("$role", role);
+        cmd.ExecuteNonQuery();
+    }
+
+    // Jei vardas ir slaptažodis teisingi – sukuria naują raktą, įrašo į DB ir grąžina jį.
+    // Jei neteisingi – grąžina null.
+    public string? Prisijungti(string vardas, string slaptazodis)
+    {
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Id FROM Naudotojai WHERE Vardas = $vardas AND SlaptazodzioHash = $hash";
+        cmd.Parameters.AddWithValue("$vardas", vardas);
+        cmd.Parameters.AddWithValue("$hash", Uzkoduoti(slaptazodis));
+        object? id = cmd.ExecuteScalar();
+        if (id == null)
+            return null;
+
+        string raktas = Guid.NewGuid().ToString();
+        var irasyti = conn.CreateCommand();
+        irasyti.CommandText = "UPDATE Naudotojai SET Raktas = $raktas WHERE Id = $id";
+        irasyti.Parameters.AddWithValue("$raktas", raktas);
+        irasyti.Parameters.AddWithValue("$id", id);
+        irasyti.ExecuteNonQuery();
+        return raktas;
+    }
+
+    // Suranda naudotoją pagal raktą. Jei toks raktas nežinomas – null.
+    public Naudotojas? GautiNaudotojaPagalRakta(string raktas)
+    {
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, Vardas, ServisoId, Role FROM Naudotojai WHERE Raktas = $raktas";
+        cmd.Parameters.AddWithValue("$raktas", raktas);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read())
+            return null;
+
+        return new Naudotojas
+        {
+            Id = reader.GetInt32(0),
+            Vardas = reader.GetString(1),
+            ServisoId = reader.IsDBNull(2) ? null : reader.GetInt32(2),   // klientui – null
+            Role = reader.GetString(3)
+        };
+    }
+
+    // Pakeičia serviso laikų žingsnį. Keičiamas TIK nurodytas servisas.
+    public void PakeistiZingsni(int servisoId, int zingsnisMin)
+    {
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE Servisai SET ZingsnisMin = $zingsnis WHERE Id = $servisoId";
+        cmd.Parameters.AddWithValue("$zingsnis", zingsnisMin);
+        cmd.Parameters.AddWithValue("$servisoId", servisoId);
+        cmd.ExecuteNonQuery();
+    }
+
+
+    private int GautiNaudotojoId(string vardas)
+    {
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Id FROM Naudotojai WHERE Vardas = $vardas";
+        cmd.Parameters.AddWithValue("$vardas", vardas);
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    // ===================== KLIENTO REZERVACIJOS =====================
+    // Klientas mato TIK savo rezervacijas: "WHERE KlientoId = $klientoId" (visuose servisuose).
+
+    public List<Rezervacija> GautiKlientoRezervacijas(int klientoId)
+    {
+        var rezervacijos = new List<Rezervacija>();
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {RezervacijosStulpeliai} FROM Rezervacijos WHERE KlientoId = $klientoId ORDER BY Pradzia";
+        cmd.Parameters.AddWithValue("$klientoId", klientoId);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            rezervacijos.Add(SkaitytiRezervacija(reader));
+        return rezervacijos;
+    }
+
+    // Grąžina null, jei rezervacijos nėra ARBA ji priklauso kitam klientui.
+    public Rezervacija? GautiKlientoRezervacija(int klientoId, int rezervacijosId)
+    {
+        using var conn = Atidaryti();
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {RezervacijosStulpeliai} FROM Rezervacijos WHERE Id = $id AND KlientoId = $klientoId";
+        cmd.Parameters.AddWithValue("$id", rezervacijosId);
+        cmd.Parameters.AddWithValue("$klientoId", klientoId);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? SkaitytiRezervacija(reader) : null;
+    }
+
+    // Naujo kliento registracija. Grąžina false, jei toks vardas jau užimtas.
+    public bool RegistruotiKlienta(string vardas, string slaptazodis)
+    {
+        using var conn = Atidaryti();
+
+        // Ar toks vardas jau yra?
+        var patikra = conn.CreateCommand();
+        patikra.CommandText = "SELECT COUNT(*) FROM Naudotojai WHERE Vardas = $vardas";
+        patikra.Parameters.AddWithValue("$vardas", vardas);
+        int kiek = Convert.ToInt32(patikra.ExecuteScalar());
+        if (kiek > 0)
+            return false;
+
+        // Įrašome naują klientą (ServisoId = NULL, rolė visada „klientas“)
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO Naudotojai (Vardas, SlaptazodzioHash, ServisoId, Role) " +
+                          "VALUES ($vardas, $hash, NULL, 'klientas')";
+        cmd.Parameters.AddWithValue("$vardas", vardas);
+        cmd.Parameters.AddWithValue("$hash", Uzkoduoti(slaptazodis));
+        cmd.ExecuteNonQuery();
+        return true;
     }
 }

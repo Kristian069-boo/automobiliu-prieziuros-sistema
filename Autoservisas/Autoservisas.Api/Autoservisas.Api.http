@@ -1,0 +1,6 @@
+@Autoservisas.Api_HostAddress = http://localhost:5143
+
+GET {{Autoservisas.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
