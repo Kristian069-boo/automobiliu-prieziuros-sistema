@@ -7,8 +7,6 @@ laisvus laikus.
 
 C# (.NET 8), ASP.NET Core API, SQLite, xUnit, Docker.
 
-**Architektūros dokumentas:** [`docs/Architekturos-dokumentas.docx`](docs/Architekturos-dokumentas.docx)
-
 ## Paleidimas
 
 Reikia: **Docker Desktop** (Windows – su WSL 2).
